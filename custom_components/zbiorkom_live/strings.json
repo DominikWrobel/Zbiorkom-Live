@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wyszukaj przystanek",
+        "data": {
+          "query": "Nazwa lub numer słupka"
+        }
+      },
+      "stops": {
+        "title": "Wybierz słupki",
+        "data": {
+          "stop_ids": "Przystanki"
+        }
+      },
+      "settings": {
+        "title": "Ustawienia tablicy",
+        "data": {
+          "name": "Nazwa",
+          "header_color": "Kolor nagłówka (#RRGGBB)",
+          "icon": "Ikona",
+          "subtitle": "Podtytuł",
+          "max_rows": "Liczba odjazdów",
+          "agencies": "Operatorzy",
+          "routes": "Filtr linii (po przecinku, opcjonalny)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z API",
+      "no_stops": "Nie znaleziono przystanków"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ustawienia tablicy",
+        "data": {
+          "name": "Nazwa",
+          "header_color": "Kolor nagłówka (#RRGGBB)",
+          "icon": "Ikona",
+          "subtitle": "Podtytuł",
+          "max_rows": "Liczba odjazdów",
+          "agencies": "Operatorzy",
+          "routes": "Filtr linii (po przecinku, opcjonalny)"
+        }
+      }
+    }
+  }
+}
