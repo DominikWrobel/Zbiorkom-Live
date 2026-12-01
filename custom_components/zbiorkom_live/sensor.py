@@ -1,8 +1,7 @@
 import asyncio
 import time
 import logging
-from datetime import time
-import loggingdelta
+from datetime import timedelta
 from urllib.parse import quote
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, CoordinatorEntity, UpdateFailed
