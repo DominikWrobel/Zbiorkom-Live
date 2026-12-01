@@ -6,16 +6,18 @@ from .const import DOMAIN
 from .api import Api
 
 async def async_setup(hass, config):
-    hass.data.setdefault(DOMAIN, {})
+    data = hass.data.setdefault(DOMAIN, {})
+    if not data.get('frontend'):
+        await hass.http.async_register_static_paths([StaticPathConfig('/zbiorkom_live/zbiorkom-live-card.js', str(Path(__file__).parent/'frontend'/'zbiorkom-live-card.js'), False)])
+        add_extra_js_url(hass, '/zbiorkom_live/zbiorkom-live-card.js?v=0.1.5')
+        data['frontend']=True
     return True
 
 async def async_setup_entry(hass, entry):
     data=hass.data.setdefault(DOMAIN,{})
     data.setdefault('api', Api(async_get_clientsession(hass)))
-    if not data.get('frontend'):
-        await hass.http.async_register_static_paths([StaticPathConfig('/zbiorkom_live/zbiorkom-live-card.js', str(Path(__file__).parent/'frontend'/'zbiorkom-live-card.js'), False)])
-        add_extra_js_url(hass, '/zbiorkom_live/zbiorkom-live-card.js?v=0.1.3')
-        data['frontend']=True
+    from .sensor import prepare_board
+    entry.runtime_data = await prepare_board(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry,['sensor'])
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True

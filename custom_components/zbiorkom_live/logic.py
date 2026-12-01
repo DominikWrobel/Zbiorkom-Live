@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import re
 import unicodedata
+import json
+from pathlib import Path
 
 def norm(s):
     return ''.join(c for c in unicodedata.normalize('NFKD', str(s or '').casefold().replace('ł','l')) if c.isalnum())
@@ -26,19 +28,22 @@ def features(model, agency=None, kind=None, code=None):
         return True, True if 'lf06ac' in m else None
     return None, None
 
-ALIASES = {norm(a): b for a,b in [
-    ('Zgierska-Helenówek-pętla','Helenówek'),('Zgierska-Helenówek','Helenówek'),
-    ('Nowe Sady-Zajezdnia Nowe Sady','Zajezdnia Nowe Sady'),
-    ('Woronicza-Dw. Łódź Żabieniec','Dw. Łódź Żabieniec'),
-    ('Kilińskiego-Mochnackiego','Kilińskiego Mochnackiego'),
-    ('Kilińskiego-Przystanek mBank','Kilińskiego Przystanek mBank'),
-]}
-def direction(raw):
+# Editable operator-specific display dictionary; raw API values remain intact.
+_DIRECTION_MAP = json.loads(Path(__file__).with_name('directions.json').read_text(encoding='utf-8'))
+ALIASES = {a: {norm(k): v for k,v in entries.items()} for a,entries in _DIRECTION_MAP.items()}
+
+def direction(raw, agency='default'):
     raw = str(raw or '').strip()
-    if norm(raw) in ALIASES: return ALIASES[norm(raw)]
-    raw = re.sub(r'\s*[-–—]\s*(?=(?:Dw\.|Zajezdnia|cm\.|pętla)\s*)', '|', raw, flags=re.I)
-    if '|' in raw and not norm(raw.split('|')[-1]) == 'petla': raw = raw.split('|')[-1]
-    return re.sub(r'\s+', ' ', re.sub(r'[-–—\\]+', ' ', raw)).strip()
+    known = ALIASES.get(agency, {})
+    if norm(raw) in known: return known[norm(raw)]
+    raw = re.sub(r'\([^)]*(?:\)|$)|\[[^\]]*(?:\]|$)', ' ', raw).strip()
+    if agency == 'ALEKSANDROW':
+        raw = re.sub(r'^Aleksandrów Łódzki\s*[-–—]?\s*', '', raw, flags=re.I)
+    raw = re.sub(r'\s*[-–—]\s*(?=(?:Dw\.|Zajezdnia|cm\.)\s*)', '|', raw, flags=re.I).split('|')[-1]
+    raw = re.sub(r'\s+', ' ', re.sub(r'[-–—/\\]+', ' ', raw)).strip()
+    if raw.isupper():
+        raw = ' '.join(w if w in {'PKP','MDK','IKEA','CZMP','ROD','CH','CT','ŁSSE','ET'} else w.capitalize() for w in raw.split())
+    return raw[:1].upper()+raw[1:]
 
 def brigade(s):
     return str(s or '').strip().lstrip('0')
@@ -54,7 +59,7 @@ def normalize_departure(d, stop, positions, now):
         if v.get('agency') != agency or str(p.get('routeName')) != name or str(v.get('type')) != str(r.get('type')): continue
         if not live or abs(now - p.get('timestamp',0)) > 120000: continue
         if not brigade(trip.get('brigade')) or brigade(trip.get('brigade')) != brigade(p.get('brigade')): continue
-        if norm(direction(trip.get('headsign'))) != norm(direction(p.get('headsign'))): continue
+        if norm(direction(trip.get('headsign'), agency)) != norm(direction(p.get('headsign'), agency)): continue
         # Brigade+route+direction is usable only for near-term departures.
         if -60000 <= estimated-now <= 20*60000:
             upcoming = p.get('upcomingStops', [])
@@ -64,7 +69,7 @@ def normalize_departure(d, stop, positions, now):
             exact.append(p)
     candidates = exact or candidates
     p = candidates[0] if len(candidates)==1 else {}; v=p.get('vehicle',{}); low,ac=features(v.get('model'), agency, str(r.get('type')), v.get('id'))
-    return dict(route=display_route(agency,name), route_id=str(r['id']), agency=agency, vehicle_type='tram' if r.get('type')==0 else 'bus' if r.get('type')==3 else 'other', headsign=direction(trip.get('headsign') or trip.get('destination',{}).get('name','')), headsign_raw=trip.get('headsign') or trip.get('destination',{}).get('name',''), vehicle_match='exact' if p and exact else 'brigade' if p else None, brigade=trip.get('brigade'), theoretical_time=iso(scheduled), estimated_time=iso(estimated), delay_seconds=round(delay/1000), realtime=live, vehicle_code=v.get('id'), vehicle_model=v.get('model'), wheelchair_accessible=low, air_conditioning=ac, stop_id=stop[0], stop_code=stop[3], stop_name=stop[2], vehicle_url=p.get('url'), route_color=r.get('color'))
+    return dict(route=display_route(agency,name), route_id=str(r['id']), agency=agency, vehicle_type='tram' if r.get('type')==0 else 'bus' if r.get('type')==3 else 'other', headsign=direction(trip.get('headsign') or trip.get('destination',{}).get('name',''), agency), headsign_raw=trip.get('headsign') or trip.get('destination',{}).get('name',''), vehicle_match='exact' if p and exact else 'brigade' if p else None, brigade=trip.get('brigade'), theoretical_time=iso(scheduled), estimated_time=iso(estimated), delay_seconds=round(delay/1000), realtime=live, vehicle_code=v.get('id'), vehicle_model=v.get('model'), wheelchair_accessible=low, air_conditioning=ac, stop_id=stop[0], stop_code=stop[3], stop_name=stop[2], vehicle_url=p.get('url'), route_color=r.get('color'))
 
 def merge(rows):
     # Only deduplicate exact equivalent rows on the same physical stop. Never merge tram 6 with MUK 6.
