@@ -23,6 +23,21 @@ def fields(defaults):
 class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION=1
     async def async_step_user(self,user_input=None):
+        return self.async_show_menu(step_id='user',menu_options=['search','group'])
+    async def async_step_group(self,user_input=None):
+        from .groups import load_groups
+        try:
+            api=self.hass.data.setdefault(DOMAIN,{}).setdefault('api',Api(async_get_clientsession(self.hass)))
+            groups=await load_groups(self.hass,api)
+        except Exception:
+            return self.async_abort(reason='groups_failed')
+        if user_input is not None:
+            g=next((g for g in groups if g['id']==user_input['group_id']),None)
+            if g:
+                self.matches=g['stops']; self.group_name=g['name']; self.group_id=g['id']; self.group_missing=g['missing']; return await self.async_step_stops()
+        opts=[{'value':g['id'],'label':f"{g['name']} ({len(g['stops'])} słupków, brak: {len(g['missing'])})"} for g in groups]
+        return self.async_show_form(step_id='group',data_schema=vol.Schema({vol.Required('group_id'):selector.SelectSelector(selector.SelectSelectorConfig(options=opts,mode='dropdown'))}))
+    async def async_step_search(self,user_input=None):
         errors={}
         if user_input is not None:
             try:
@@ -32,17 +47,17 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 if self.matches: return await self.async_step_stops()
                 errors['base']='no_stops'
             except Exception: errors['base']='cannot_connect'
-        return self.async_show_form(step_id='user',data_schema=vol.Schema({vol.Required('query'):str}),errors=errors)
+        return self.async_show_form(step_id='search',data_schema=vol.Schema({vol.Required('query'):str}),errors=errors)
     async def async_step_stops(self,user_input=None):
         if user_input is not None and user_input['stop_ids']:
             self.selected=[s for s in self.matches if s[0] in user_input['stop_ids']]
             return await self.async_step_settings()
         opts=[{'value':s[0],'label':f'{s[2]} [{s[3]}] → {s[7]} | '+', '.join(r[2] for r in s[8])} for s in self.matches[:300]]
-        return self.async_show_form(step_id='stops',data_schema=vol.Schema({vol.Required('stop_ids'):selector.SelectSelector(selector.SelectSelectorConfig(options=opts,multiple=True,mode='dropdown'))}))
+        return self.async_show_form(step_id='stops',data_schema=vol.Schema({vol.Required('stop_ids', **({'default':[s[0] for s in self.matches]} if hasattr(self,'group_id') else {})):selector.SelectSelector(selector.SelectSelectorConfig(options=opts,multiple=True,mode='dropdown'))}))
     async def async_step_settings(self,user_input=None):
         if user_input is not None:
-            return self.async_create_entry(title=user_input['name'],data={**user_input,'stops':[s[:8] for s in self.selected]})
-        return self.async_show_form(step_id='settings',data_schema=vol.Schema(fields({'name':self.selected[0][2],'header_color':color_for(self.hass)})))
+            return self.async_create_entry(title=user_input['name'],data={**user_input,'stops':[s[:8] for s in self.selected], 'group_id':getattr(self,'group_id',None), 'group_missing':getattr(self,'group_missing',[])})
+        return self.async_show_form(step_id='settings',data_schema=vol.Schema(fields({'name':getattr(self,'group_name',self.selected[0][2]),'header_color':color_for(self.hass)})))
     @staticmethod
     def async_get_options_flow(config_entry): return Options()
 
