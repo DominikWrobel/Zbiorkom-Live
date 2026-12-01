@@ -2,9 +2,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Wyszukaj przystanek",
-        "data": {
-          "query": "Nazwa lub numer słupka"
+        "title": "Zbiorkom Live",
+        "menu_options": {
+          "search": "Wyszukaj słupki",
+          "group": "Oficjalne grupy MPK Łódź"
         }
       },
       "stops": {
@@ -24,11 +25,27 @@
           "agencies": "Operatorzy",
           "routes": "Filtr linii (po przecinku, opcjonalny)"
         }
+      },
+      "search": {
+        "title": "Wyszukaj przystanek",
+        "data": {
+          "query": "Nazwa lub numer słupka"
+        }
+      },
+      "group": {
+        "title": "Oficjalne grupy MPK",
+        "description": "Wybierz węzeł. W następnym kroku sprawdź automatycznie przypisane słupki. Brak oznacza liczbę nieprzypisanych identyfikatorów.",
+        "data": {
+          "group_id": "Grupa przystankowa"
+        }
       }
     },
     "error": {
       "cannot_connect": "Nie można połączyć się z API",
       "no_stops": "Nie znaleziono przystanków"
+    },
+    "abort": {
+      "groups_failed": "Nie można pobrać lub dopasować oficjalnych grup. Spróbuj ponownie albo wyszukaj słupki ręcznie."
     }
   },
   "options": {
