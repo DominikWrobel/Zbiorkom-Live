@@ -1,0 +1,19 @@
+{
+  "ZGIERZ": {
+    "defaults": {
+      "wheelchair_accessible": true,
+      "air_conditioning": true
+    },
+    "exceptions": {
+      "133": {
+        "air_conditioning": false
+      },
+      "134": {
+        "air_conditioning": false
+      },
+      "140": {
+        "air_conditioning": false
+      }
+    }
+  }
+}

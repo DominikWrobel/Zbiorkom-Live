@@ -17,7 +17,25 @@ def iso(ms):
 AC = {1751,1861,1952,1960,1058} | {n for a,b in [(1201,1215),(1578,1599),(1881,1892),(2370,2399),(2851,2860)] for n in range(a,b+1)}
 LOW = AC | {2697,2698,2699,2899,2997,2998,2999,2364,2365} | {n for a,b in [(2794,2799),(2366,2369),(2491,2498),(2542,2548),(1862,1874),(1951,1960),(1051,1060)] for n in range(a,b+1)}
 
+# Only strip leading punctuation; preserve internal separators and registration plates.
+def clean_vehicle_code(code, agency=None):
+    if code is None:
+        return None
+    value = re.sub(r'^[\s#.+\-−–—]+', '', str(code).strip()).strip()
+    if not value or not any(c.isalnum() for c in value) or value == '0':
+        return None
+    if agency == 'ZGIERZ' and re.fullmatch(r'[0-9]{5}', value):
+        value = value[-3:]
+    return value
+
+_FLEET_FEATURES = json.loads(Path(__file__).with_name('fleet_features.json').read_text(encoding='utf-8'))
+
 def features(model, agency=None, kind=None, code=None):
+    code = clean_vehicle_code(code, agency)
+    if str(kind) == '3' and code and agency in _FLEET_FEATURES:
+        rules = _FLEET_FEATURES[agency]
+        equipment = {**rules['defaults'], **rules['exceptions'].get(code, {})}
+        return equipment.get('wheelchair_accessible'), equipment.get('air_conditioning')
     m = (model or '').lower()
     if agency == 'default' and kind == '3' and code: return True, True
     if agency == 'default' and kind == '0' and str(code).isdigit():
@@ -68,8 +86,8 @@ def normalize_departure(d, stop, positions, now):
         if any(norm(s.get('name')) == norm(stop[2]) and abs(s.get('scheduledDeparture',0)-scheduled) <= 30000 for s in p.get('upcomingStops', [])):
             exact.append(p)
     candidates = exact or candidates
-    p = candidates[0] if len(candidates)==1 else {}; v=p.get('vehicle',{}); low,ac=features(v.get('model'), agency, str(r.get('type')), v.get('id'))
-    return dict(route=display_route(agency,name), route_id=str(r['id']), agency=agency, vehicle_type='tram' if r.get('type')==0 else 'bus' if r.get('type')==3 else 'other', headsign=direction(trip.get('headsign') or trip.get('destination',{}).get('name',''), agency), headsign_raw=trip.get('headsign') or trip.get('destination',{}).get('name',''), vehicle_match='exact' if p and exact else 'brigade' if p else None, brigade=trip.get('brigade'), theoretical_time=iso(scheduled), estimated_time=iso(estimated), delay_seconds=round(delay/1000), realtime=live, vehicle_code=v.get('id'), vehicle_model=v.get('model'), wheelchair_accessible=low, air_conditioning=ac, stop_id=stop[0], stop_code=stop[3], stop_name=stop[2], vehicle_url=p.get('url'), route_color=r.get('color'))
+    p = candidates[0] if len(candidates)==1 else {}; v=p.get('vehicle',{}); code=clean_vehicle_code(v.get('id'), agency); low,ac=features(v.get('model'), agency, str(r.get('type')), code)
+    return dict(route=display_route(agency,name), route_id=str(r['id']), agency=agency, vehicle_type='tram' if r.get('type')==0 else 'bus' if r.get('type')==3 else 'other', headsign=direction(trip.get('headsign') or trip.get('destination',{}).get('name',''), agency), headsign_raw=trip.get('headsign') or trip.get('destination',{}).get('name',''), vehicle_match='exact' if p and exact else 'brigade' if p else None, brigade=trip.get('brigade'), theoretical_time=iso(scheduled), estimated_time=iso(estimated), delay_seconds=round(delay/1000), realtime=live, vehicle_code=code, vehicle_model=v.get('model'), wheelchair_accessible=low, air_conditioning=ac, stop_id=stop[0], stop_code=stop[3], stop_name=stop[2], vehicle_url=p.get('url'), route_color=r.get('color'))
 
 def merge(rows):
     # Only deduplicate exact equivalent rows on the same physical stop. Never merge tram 6 with MUK 6.

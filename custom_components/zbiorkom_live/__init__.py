@@ -9,7 +9,7 @@ async def async_setup(hass, config):
     data = hass.data.setdefault(DOMAIN, {})
     if not data.get('frontend'):
         await hass.http.async_register_static_paths([StaticPathConfig('/zbiorkom_live/zbiorkom-live-card.js', str(Path(__file__).parent/'frontend'/'zbiorkom-live-card.js'), False)])
-        add_extra_js_url(hass, '/zbiorkom_live/zbiorkom-live-card.js?v=0.1.6')
+        add_extra_js_url(hass, '/zbiorkom_live/zbiorkom-live-card.js?v=0.1.7')
         data['frontend']=True
     return True
 
